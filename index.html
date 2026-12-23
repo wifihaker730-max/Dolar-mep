@@ -532,11 +532,21 @@
   </div>
 
   <script>
-    // ID de tu planilla de Google Sheets (conservado del código original).
+    // ================================================================
+    // CONEXIÓN CON GOOGLE SHEETS
+    // Conservamos el ID de la planilla que ya tenía tu proyecto.
+    // Si necesitás leer otra pestaña, colocá su gid en SHEET_GID.
+    // Dejá SHEET_GID vacío para usar la primera pestaña de la planilla.
+    // ================================================================
     const SHEET_ID = '1WkHlfGAjluwEBDzw2PkGqdvVmT5vD7rcY-5RJXfJLeE';
-    const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv`;
+    const SHEET_GID = '';
+    const sheetParams = SHEET_GID ? `&gid=${encodeURIComponent(SHEET_GID)}` : '';
+    const SHEET_CSV_URLS = [
+      `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv${sheetParams}`,
+      `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv${SHEET_GID ? `&gid=${encodeURIComponent(SHEET_GID)}` : ''}`
+    ];
 
-    // Se conserva el tema inicial claro y la lógica original del botón.
+    // Se conserva el tema inicial claro.
     document.body.setAttribute('data-theme', 'light');
 
     function toggleTheme() {
@@ -554,123 +564,100 @@
       }
     }
 
-    // Parsea números argentinos tipo "1.537,60" o "1537.60".
-    // Devuelve NaN ante datos inválidos para impedir que se publiquen ceros falsos.
-    function parseMontoAR(val) {
-      if (val === null || val === undefined) return NaN;
-      let s = val.toString().trim().replace(/"/g, '');
+    // Convierte importes argentinos (1.537,60) y estadounidenses (1,537.60).
+    // También admite valores con símbolo $, espacios o sin separadores.
+    function parseMontoAR(value) {
+      if (value === null || value === undefined) return NaN;
+      let s = String(value).trim().replace(/\uFEFF/g, '');
       if (!s || s === '-') return NaN;
 
-      if (s.includes(',') && s.includes('.')) {
-        s = s.replace(/\./g, '').replace(',', '.');
-      } else if (s.includes(',')) {
-        s = s.replace(',', '.');
+      s = s.replace(/[^0-9,\.\-]/g, '');
+      if (!s || s === '-' || s === ',' || s === '.') return NaN;
+
+      const lastComma = s.lastIndexOf(',');
+      const lastDot = s.lastIndexOf('.');
+
+      if (lastComma !== -1 && lastDot !== -1) {
+        // El separador que aparece más a la derecha se toma como decimal.
+        const decimalSeparator = lastComma > lastDot ? ',' : '.';
+        const decimalIndex = s.lastIndexOf(decimalSeparator);
+        const integerPart = s.slice(0, decimalIndex).replace(/[,.]/g, '');
+        const decimalPart = s.slice(decimalIndex + 1).replace(/[,.]/g, '');
+        s = `${integerPart || '0'}.${decimalPart}`;
+      } else if (lastComma !== -1) {
+        // En formato argentino, la coma representa los decimales.
+        const decimalPartLength = s.length - lastComma - 1;
+        if (decimalPartLength === 3 && lastComma > 0) {
+          s = s.replace(/,/g, ''); // Ejemplo: 1,537 -> 1537
+        } else {
+          const decimalIndex = lastComma;
+          s = `${s.slice(0, decimalIndex).replace(/,/g, '') || '0'}.${s.slice(decimalIndex + 1).replace(/,/g, '')}`;
+        }
+      } else if (lastDot !== -1) {
+        const pieces = s.split('.');
+        const lastPartLength = pieces[pieces.length - 1].length;
+        if (pieces.length > 2 || lastPartLength === 3) {
+          s = pieces.join(''); // Ejemplo: 1.537 -> 1537
+        }
+        // Si hay uno o dos dígitos tras el punto, se interpreta como decimal.
       }
 
-      const parsed = Number.parseFloat(s);
+      const parsed = Number(s);
       return Number.isFinite(parsed) ? parsed : NaN;
     }
 
-    function parseCSVLine(line) {
-      const result = [];
-      let current = '';
+    // Analiza el CSV completo; admite comas y saltos de línea dentro de comillas.
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let field = '';
       let inQuotes = false;
 
-      for (let i = 0; i < line.length; i++) {
-        const char = line[i];
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
         if (char === '"') {
-          // Maneja comillas dobles escapadas dentro de un campo CSV.
-          if (inQuotes && line[i + 1] === '"') {
-            current += '"';
+          if (inQuotes && text[i + 1] === '"') {
+            field += '"';
             i++;
           } else {
             inQuotes = !inQuotes;
           }
         } else if (char === ',' && !inQuotes) {
-          result.push(current.trim());
-          current = '';
+          row.push(field.trim());
+          field = '';
+        } else if ((char === '\n' || char === '\r') && !inQuotes) {
+          if (char === '\r' && text[i + 1] === '\n') i++;
+          row.push(field.trim());
+          if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+          row = [];
+          field = '';
         } else {
-          current += char;
+          field += char;
         }
       }
 
-      result.push(current.trim());
-      return result;
+      row.push(field.trim());
+      if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+      return rows;
     }
 
-    function formatNumber(num) {
-      return num.toLocaleString('es-AR', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
+    function normalizeHeader(value) {
+      return String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
     }
 
-    let chart = null;
-    let isLoadingData = false;
+    // Detecta columnas llamadas Fecha/Compra/Venta; si no hay encabezados,
+    // mantiene el orden original del proyecto: columna A, B y C.
+    function findColumnIndexes(rows) {
+      const fallback = { date: 0, buy: 1, sell: 2, headerRow: -1 };
+      const limit = Math.min(rows.length, 12);
 
-    // La cinta bursátil es una animación CSS continua; no necesita temporizadores propios.
-    // Los dos grupos (original y duplicado) se actualizan juntos para mantener el bucle sincronizado.
-    function updateTickerBanner(compra, venta, brecha, fecha) {
-      document.querySelectorAll('[data-ticker-buy]').forEach((element) => {
-        element.textContent = `$ ${formatNumber(compra)}`;
-      });
-      document.querySelectorAll('[data-ticker-sell]').forEach((element) => {
-        element.textContent = `$ ${formatNumber(venta)}`;
-      });
-      document.querySelectorAll('[data-ticker-spread]').forEach((element) => {
-        element.textContent = `$ ${formatNumber(brecha)}`;
-      });
-      document.querySelectorAll('[data-ticker-date-buy], [data-ticker-date-sell]').forEach((element) => {
-        element.textContent = fecha;
-      });
-      document.querySelectorAll('[data-ticker-date-spread]').forEach((element) => {
-        element.textContent = 'VENTA − COMPRA';
-      });
-    }
-
-    async function loadDataFromSheets() {
-      // Evita que dos consultas periódicas se superpongan si la conexión tarda.
-      if (isLoadingData) return;
-      isLoadingData = true;
-
-      try {
-        const response = await fetch(CSV_URL);
-        if (!response.ok) {
-          throw new Error(`Google Sheets respondió con estado ${response.status}`);
-        }
-
-        const dataText = await response.text();
-        const lines = dataText.split(/\r?\n/).filter(line => line.trim() !== '');
-        const rows = lines.map(parseCSVLine);
-
-        // Acepta únicamente filas con fecha y ambos precios válidos.
-        const cleanRows = rows.slice(1).filter((row) => {
-          if (row.length < 3 || !row[0] || !row[1] || !row[2] || row[1] === '-' || row[2] === '-') {
-            return false;
-          }
-          return Number.isFinite(parseMontoAR(row[1])) && Number.isFinite(parseMontoAR(row[2]));
-        });
-
-        if (cleanRows.length === 0) {
-          throw new Error('La planilla no devolvió filas con fecha, compra y venta válidas.');
-        }
-
-        const dates = cleanRows.map(row => row[0].replace(/"/g, '').trim());
-        const compras = cleanRows.map(row => parseMontoAR(row[1]));
-        const ventas = cleanRows.map(row => parseMontoAR(row[2]));
-
-        const lastIdx = cleanRows.length - 1;
-        const prevIdx = lastIdx > 0 ? lastIdx - 1 : lastIdx;
-
-        const lastDate = dates[lastIdx];
-        const lastCompra = compras[lastIdx];
-        const lastVenta = ventas[lastIdx];
-        const prevCompra = compras[prevIdx];
-        const prevVenta = ventas[prevIdx];
-
-        const spread = lastVenta - lastCompra;
-        const diffCompra = lastCompra - prevCompra;
-        const diffVenta = lastVenta - prevVenta;
-
-        // 1. Actualizar la cinta bursátil con compra, venta y brecha.
-        // Los tres valores proceden de la misma lectura de Google Sheets.
+      for (let r = 0; r < limit; r++) {
+        const cells = rows[r].map(normalizeHeader);
+        const date = cells.findIndex(cell => /^(fecha|date|dia|día)$/.test(cell) || cell.includes('fecha'));
+        const buy = cells.findIndex(cell => cell.includes('compra') || cell.includes('buy'));
+        const sell = cells.findIndex(cell => cell.includes('venta') || cell.includes('sell'));
+        if (date >= 0 && buy >= 0 &&
