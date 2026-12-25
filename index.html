@@ -66,6 +66,51 @@
       gap: 16px;
     }
 
+
+    /* MENÚ LATERAL: VARIACIÓN DEL DÍA */
+    .menu-button {
+      border: 1px solid var(--card-border);
+      background: var(--subcard-bg);
+      color: var(--text-main);
+      border-radius: 11px;
+      min-width: 40px;
+      height: 38px;
+      padding: 0 10px;
+      font-size: 1.15rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .header-right { display: flex; align-items: center; gap: 9px; }
+    .sidebar-backdrop {
+      position: fixed; inset: 0; z-index: 40;
+      background: rgba(0,0,0,.48); opacity: 0; visibility: hidden;
+      transition: opacity .22s ease, visibility .22s ease;
+    }
+    .sidebar-backdrop.open { opacity: 1; visibility: visible; }
+    .side-menu {
+      position: fixed; z-index: 50; top: 0; left: 0; bottom: 0;
+      width: min(330px, 88vw); padding: 20px 16px;
+      overflow-y: auto; background: var(--card-bg);
+      border-right: 1px solid var(--card-border);
+      box-shadow: 12px 0 35px rgba(0,0,0,.22);
+      transform: translateX(-105%); transition: transform .24s ease;
+    }
+    .side-menu.open { transform: translateX(0); }
+    .side-menu-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+    .side-menu-title { font-size:1.05rem; font-weight:800; }
+    .side-menu-close { border:0; background:var(--subcard-bg); color:var(--text-main); border-radius:9px; padding:7px 11px; font-size:1.2rem; cursor:pointer; }
+    .side-menu .card { margin:0; }
+    .side-menu-hint { color:var(--text-muted); font-size:.75rem; line-height:1.45; margin-top:13px; }
+    body.menu-open { overflow: hidden; }
+    @media (max-width: 380px) {
+      .header-left { gap: 7px; }
+      .header-right { gap: 6px; }
+      .menu-button { min-width: 35px; height: 35px; padding: 0 8px; }
+    }
+
     /* ENCABEZADO */
     header {
       display: flex;
@@ -179,17 +224,7 @@
       white-space: nowrap;
     }
 
-    .ticker-live-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--green-accent);
-      box-shadow: 0 0 7px var(--green-accent);
-      animation: tickerLivePulse 1.8s infinite ease-in-out;
-      flex: 0 0 auto;
-    }
-
-    .ticker-caption {
+        .ticker-caption {
       color: var(--text-muted);
       font-size: 0.61rem;
       text-align: right;
@@ -229,29 +264,6 @@
       min-height: 34px;
     }
 
-    .ticker-led {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      flex: 0 0 auto;
-      box-shadow: 0 0 8px currentColor;
-      animation: tickerLivePulse 2s infinite ease-in-out;
-    }
-
-    .ticker-buy .ticker-led {
-      color: var(--blue-accent);
-      background: var(--blue-accent);
-    }
-
-    .ticker-sell .ticker-led {
-      color: var(--orange-accent);
-      background: var(--orange-accent);
-    }
-
-    .ticker-spread .ticker-led {
-      color: var(--green-accent);
-      background: var(--green-accent);
-    }
 
     .ticker-label {
       color: var(--text-muted);
@@ -267,9 +279,9 @@
       letter-spacing: -0.25px;
     }
 
-    .ticker-buy .ticker-value { color: var(--blue-accent); }
-    .ticker-sell .ticker-value { color: var(--orange-accent); }
-    .ticker-spread .ticker-value { color: var(--green-accent); }
+    .ticker-buy .ticker-value, .ticker-buy .ticker-label { color: var(--green-accent); }
+    .ticker-sell .ticker-value, .ticker-sell .ticker-label { color: var(--red-accent); }
+    .ticker-spread .ticker-value, .ticker-spread .ticker-label { color: var(--blue-accent); }
 
     .ticker-date {
       color: var(--text-muted);
@@ -286,11 +298,6 @@
     @keyframes tickerMarquee {
       from { transform: translateX(0); }
       to { transform: translateX(-50%); }
-    }
-
-    @keyframes tickerLivePulse {
-      0%, 100% { opacity: 0.8; transform: scale(0.92); }
-      50% { opacity: 1; transform: scale(1.15); }
     }
 
     /* Se detiene al pasar el cursor; en pantallas táctiles sigue desplazándose. */
@@ -421,20 +428,44 @@
 </head>
 <body>
 
+
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+  <aside class="side-menu" id="sideMenu" aria-hidden="true" aria-label="Menú del panel">
+    <div class="side-menu-header">
+      <div class="side-menu-title">Menú del panel</div>
+      <button class="side-menu-close" id="closeMenuButton" type="button" aria-label="Cerrar menú">×</button>
+    </div>
+    <section class="card" aria-label="Variación del día">
+      <span class="card-label">VARIACIÓN DEL DÍA (VS. DÍA ANTERIOR)</span>
+      <div class="variation-grid">
+        <div class="subcard">
+          <span class="card-label">VAR. COMPRA</span>
+          <span id="varCompra" class="val-neutral">$ --</span>
+        </div>
+        <div class="subcard">
+          <span class="card-label">VAR. VENTA</span>
+          <span id="varVenta" class="val-neutral">$ --</span>
+        </div>
+      </div>
+    </section>
+    <p class="side-menu-hint">Las variaciones comparan el último registro válido de la planilla con el registro anterior.</p>
+  </aside>
+
   <div class="container">
 
     <!-- CABECERA -->
     <header>
       <div class="header-top">
-        <h1>Panel – Dólar MEP</h1>
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <div class="badge">
+        <div class="header-left">
+          <button class="menu-button" id="menuButton" type="button" aria-label="Abrir menú" aria-expanded="false">☰</button>
+          <h1>Panel – Dólar MEP</h1>
+        </div>
+        <div class="header-right">
+          <div class="badge" title="Estado del mercado y de los datos">
             <span class="status-dot" id="statusDot"></span>
             <span id="statusText">Cargando...</span>
           </div>
-          <button class="theme-toggle-btn" onclick="toggleTheme()" id="themeBtn" type="button">
-            🌙 Oscuro
-          </button>
+          <button class="theme-toggle-btn" id="themeBtn" type="button" aria-label="Cambiar tema">☀️ Claro</button>
         </div>
       </div>
     </header>
@@ -443,7 +474,6 @@
     <section class="ticker-banner" id="tickerBanner" aria-label="Cinta de cotizaciones del dólar MEP">
       <div class="ticker-topline">
         <span class="ticker-market-tag">
-          <span class="ticker-live-dot" aria-hidden="true"></span>
           MERCADO MEP
         </span>
         <span class="ticker-caption">ACTUALIZACIÓN AUTOMÁTICA</span>
@@ -454,21 +484,18 @@
           <!-- Grupo principal: compra, venta y brecha -->
           <div class="ticker-group">
             <div class="ticker-item ticker-buy">
-              <span class="ticker-led" aria-hidden="true"></span>
               <span class="ticker-label">COMPRA</span>
               <strong class="ticker-value" data-ticker-buy>$ --</strong>
               <span class="ticker-date" data-ticker-date-buy>--</span>
             </div>
             <span class="ticker-divider" aria-hidden="true"></span>
             <div class="ticker-item ticker-sell">
-              <span class="ticker-led" aria-hidden="true"></span>
               <span class="ticker-label">VENTA</span>
               <strong class="ticker-value" data-ticker-sell>$ --</strong>
               <span class="ticker-date" data-ticker-date-sell>--</span>
             </div>
             <span class="ticker-divider" aria-hidden="true"></span>
             <div class="ticker-item ticker-spread">
-              <span class="ticker-led" aria-hidden="true"></span>
               <span class="ticker-label">BRECHA</span>
               <strong class="ticker-value" data-ticker-spread>$ --</strong>
               <span class="ticker-date" data-ticker-date-spread>VENTA − COMPRA</span>
@@ -479,21 +506,18 @@
           <!-- Duplicado visual para mantener el desplazamiento bursátil infinito -->
           <div class="ticker-group" aria-hidden="true">
             <div class="ticker-item ticker-buy">
-              <span class="ticker-led"></span>
               <span class="ticker-label">COMPRA</span>
               <strong class="ticker-value" data-ticker-buy>$ --</strong>
               <span class="ticker-date" data-ticker-date-buy>--</span>
             </div>
             <span class="ticker-divider"></span>
             <div class="ticker-item ticker-sell">
-              <span class="ticker-led"></span>
               <span class="ticker-label">VENTA</span>
               <strong class="ticker-value" data-ticker-sell>$ --</strong>
               <span class="ticker-date" data-ticker-date-sell>--</span>
             </div>
             <span class="ticker-divider"></span>
             <div class="ticker-item ticker-spread">
-              <span class="ticker-led"></span>
               <span class="ticker-label">BRECHA</span>
               <strong class="ticker-value" data-ticker-spread>$ --</strong>
               <span class="ticker-date" data-ticker-date-spread>VENTA − COMPRA</span>
@@ -506,20 +530,7 @@
 
     <!-- Compra, venta y brecha se muestran ahora en la cinta bursátil superior. -->
 
-    <!-- VARIACIÓN DEL DÍA -->
-    <div class="card">
-      <span class="card-label">VARIACIÓN DEL DÍA (VS DÍA ANTERIOR)</span>
-      <div class="variation-grid">
-        <div class="subcard">
-          <span class="card-label">VAR. COMPRA</span>
-          <span id="varCompra" class="val-neutral">$ 0,00</span>
-        </div>
-        <div class="subcard">
-          <span class="card-label">VAR. VENTA</span>
-          <span id="varVenta" class="val-neutral">$ 0,00</span>
-        </div>
-      </div>
-    </div>
+    <!-- VARIACIÓN DEL DÍA ESTÁ EN EL MENÚ LATERAL -->
 
     <!-- EVOLUCIÓN HISTÓRICA -->
     <div class="chart-card">
@@ -533,112 +544,61 @@
 
   <script>
     // ================================================================
-    // CONEXIÓN CON GOOGLE SHEETS
-    // Conservamos el ID de la planilla que ya tenía tu proyecto.
-    // Si necesitás leer otra pestaña, colocá su gid en SHEET_GID.
-    // Dejá SHEET_GID vacío para usar la primera pestaña de la planilla.
+    // PANEL DÓLAR MEP - GOOGLE SHEETS + CINTA + HISTÓRICO
     // ================================================================
     const SHEET_ID = '1WkHlfGAjluwEBDzw2PkGqdvVmT5vD7rcY-5RJXfJLeE';
+    // Dejalo vacío para usar la primera pestaña. Si corresponde otra pestaña,
+    // escribí aquí su GID (el número que aparece después de #gid= en Sheets).
     const SHEET_GID = '';
-    const sheetParams = SHEET_GID ? `&gid=${encodeURIComponent(SHEET_GID)}` : '';
-    const SHEET_CSV_URLS = [
-      `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv${sheetParams}`,
+    const GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json${SHEET_GID ? `&gid=${encodeURIComponent(SHEET_GID)}` : ''}`;
+    const CSV_URLS = [
+      `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv${SHEET_GID ? `&gid=${encodeURIComponent(SHEET_GID)}` : ''}`,
       `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv${SHEET_GID ? `&gid=${encodeURIComponent(SHEET_GID)}` : ''}`
     ];
 
-    // Se conserva el tema inicial claro.
-    document.body.setAttribute('data-theme', 'light');
+    let chart = null;
+    let isLoadingData = false;
+    let lastSuccessfulDataAt = null;
+
+    // Tema oscuro inicial; el botón siempre indica el tema al que se puede cambiar.
+    function applyTheme(theme) {
+      const isLight = theme === 'light';
+      if (isLight) document.body.setAttribute('data-theme', 'light');
+      else document.body.removeAttribute('data-theme');
+      const btn = document.getElementById('themeBtn');
+      btn.textContent = isLight ? '🌙 Oscuro' : '☀️ Claro';
+      btn.setAttribute('aria-label', isLight ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro');
+      updateChartColors(isLight);
+    }
 
     function toggleTheme() {
-      const currentTheme = document.body.getAttribute('data-theme');
-      const btn = document.getElementById('themeBtn');
-
-      if (currentTheme === 'light') {
-        document.body.removeAttribute('data-theme');
-        btn.innerHTML = '☀️ Claro';
-        updateChartColors(false);
-      } else {
-        document.body.setAttribute('data-theme', 'light');
-        btn.innerHTML = '🌙 Oscuro';
-        updateChartColors(true);
-      }
+      const current = document.body.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      applyTheme(current === 'light' ? 'dark' : 'light');
     }
 
-    // Convierte importes argentinos (1.537,60) y estadounidenses (1,537.60).
-    // También admite valores con símbolo $, espacios o sin separadores.
-    function parseMontoAR(value) {
-      if (value === null || value === undefined) return NaN;
-      let s = String(value).trim().replace(/\uFEFF/g, '');
-      if (!s || s === '-') return NaN;
-
-      s = s.replace(/[^0-9,\.\-]/g, '');
-      if (!s || s === '-' || s === ',' || s === '.') return NaN;
-
-      const lastComma = s.lastIndexOf(',');
-      const lastDot = s.lastIndexOf('.');
-
-      if (lastComma !== -1 && lastDot !== -1) {
-        // El separador que aparece más a la derecha se toma como decimal.
-        const decimalSeparator = lastComma > lastDot ? ',' : '.';
-        const decimalIndex = s.lastIndexOf(decimalSeparator);
-        const integerPart = s.slice(0, decimalIndex).replace(/[,.]/g, '');
-        const decimalPart = s.slice(decimalIndex + 1).replace(/[,.]/g, '');
-        s = `${integerPart || '0'}.${decimalPart}`;
-      } else if (lastComma !== -1) {
-        // En formato argentino, la coma representa los decimales.
-        const decimalPartLength = s.length - lastComma - 1;
-        if (decimalPartLength === 3 && lastComma > 0) {
-          s = s.replace(/,/g, ''); // Ejemplo: 1,537 -> 1537
-        } else {
-          const decimalIndex = lastComma;
-          s = `${s.slice(0, decimalIndex).replace(/,/g, '') || '0'}.${s.slice(decimalIndex + 1).replace(/,/g, '')}`;
-        }
-      } else if (lastDot !== -1) {
-        const pieces = s.split('.');
-        const lastPartLength = pieces[pieces.length - 1].length;
-        if (pieces.length > 2 || lastPartLength === 3) {
-          s = pieces.join(''); // Ejemplo: 1.537 -> 1537
-        }
-        // Si hay uno o dos dígitos tras el punto, se interpreta como decimal.
-      }
-
-      const parsed = Number(s);
-      return Number.isFinite(parsed) ? parsed : NaN;
+    // Menú lateral de Variación del día.
+    function setMenuOpen(open) {
+      const menu = document.getElementById('sideMenu');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      const button = document.getElementById('menuButton');
+      menu.classList.toggle('open', open);
+      backdrop.classList.toggle('open', open);
+      document.body.classList.toggle('menu-open', open);
+      menu.setAttribute('aria-hidden', String(!open));
+      button.setAttribute('aria-expanded', String(open));
     }
 
-    // Analiza el CSV completo; admite comas y saltos de línea dentro de comillas.
-    function parseCSV(text) {
-      const rows = [];
-      let row = [];
-      let field = '';
-      let inQuotes = false;
+    document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+    document.getElementById('menuButton').addEventListener('click', () => setMenuOpen(true));
+    document.getElementById('closeMenuButton').addEventListener('click', () => setMenuOpen(false));
+    document.getElementById('sidebarBackdrop').addEventListener('click', () => setMenuOpen(false));
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') setMenuOpen(false); });
 
-      for (let i = 0; i < text.length; i++) {
-        const char = text[i];
-        if (char === '"') {
-          if (inQuotes && text[i + 1] === '"') {
-            field += '"';
-            i++;
-          } else {
-            inQuotes = !inQuotes;
-          }
-        } else if (char === ',' && !inQuotes) {
-          row.push(field.trim());
-          field = '';
-        } else if ((char === '\n' || char === '\r') && !inQuotes) {
-          if (char === '\r' && text[i + 1] === '\n') i++;
-          row.push(field.trim());
-          if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
-          row = [];
-          field = '';
-        } else {
-          field += char;
-        }
-      }
-
-      row.push(field.trim());
-      if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
-      return rows;
+    function formatNumber(num) {
+      return Number(num).toLocaleString('es-AR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
     }
 
     function normalizeHeader(value) {
@@ -646,18 +606,304 @@
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
+        .replace(/\s+/g, ' ')
         .trim();
     }
 
-    // Detecta columnas llamadas Fecha/Compra/Venta; si no hay encabezados,
-    // mantiene el orden original del proyecto: columna A, B y C.
-    function findColumnIndexes(rows) {
-      const fallback = { date: 0, buy: 1, sell: 2, headerRow: -1 };
-      const limit = Math.min(rows.length, 12);
+    // Convierte formatos argentinos (1.537,60), americanos (1,537.60),
+    // importes con $ y valores numéricos entregados por Google Sheets.
+    function parseMontoAR(value) {
+      if (value === null || value === undefined || value === '') return NaN;
+      if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+      let s = String(value).trim().replace(/\uFEFF/g, '').replace(/\s/g, '');
+      if (!s || s === '-') return NaN;
+      s = s.replace(/[^0-9,\.\-]/g, '');
+      if (!s || s === '-' || s === ',' || s === '.') return NaN;
+      const comma = s.lastIndexOf(',');
+      const dot = s.lastIndexOf('.');
+      if (comma >= 0 && dot >= 0) {
+        const decimal = comma > dot ? ',' : '.';
+        const index = s.lastIndexOf(decimal);
+        s = s.slice(0, index).replace(/[,.]/g, '') + '.' + s.slice(index + 1).replace(/[,.]/g, '');
+      } else if (comma >= 0) {
+        const decimals = s.length - comma - 1;
+        s = decimals === 3 && comma > 0
+          ? s.replace(/,/g, '')
+          : s.slice(0, comma).replace(/,/g, '') + '.' + s.slice(comma + 1).replace(/,/g, '');
+      } else if (dot >= 0) {
+        const parts = s.split('.');
+        if (parts.length > 2 || parts[parts.length - 1].length === 3) s = parts.join('');
+      }
+      const number = Number(s);
+      return Number.isFinite(number) ? number : NaN;
+    }
 
-      for (let r = 0; r < limit; r++) {
-        const cells = rows[r].map(normalizeHeader);
-        const date = cells.findIndex(cell => /^(fecha|date|dia|día)$/.test(cell) || cell.includes('fecha'));
-        const buy = cells.findIndex(cell => cell.includes('compra') || cell.includes('buy'));
-        const sell = cells.findIndex(cell => cell.includes('venta') || cell.includes('sell'));
-        if (date >= 0 && buy >= 0 &&
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], field = '', quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '"') {
+          if (quoted && text[i + 1] === '"') { field += '"'; i++; }
+          else quoted = !quoted;
+        } else if (ch === ',' && !quoted) {
+          row.push(field.trim()); field = '';
+        } else if ((ch === '\n' || ch === '\r') && !quoted) {
+          if (ch === '\r' && text[i + 1] === '\n') i++;
+          row.push(field.trim());
+          if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+          row = []; field = '';
+        } else field += ch;
+      }
+      row.push(field.trim());
+      if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+      return rows;
+    }
+
+    function parseSheetDate(value) {
+      const raw = String(value ?? '').trim();
+      if (!raw) return { text: '', timestamp: NaN };
+      let m = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (m) {
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        return { text: d.toLocaleDateString('es-AR'), timestamp: d.getTime() };
+      }
+      m = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+      if (m) {
+        const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+        return { text: d.toLocaleDateString('es-AR'), timestamp: d.getTime() };
+      }
+      // El formato de Google Visualization para fechas es Date(yyyy,m,d).
+      m = raw.match(/^Date\((\d{4}),(\d{1,2}),(\d{1,2})\)$/i);
+      if (m) {
+        const d = new Date(Number(m[1]), Number(m[2]), Number(m[3]));
+        return { text: d.toLocaleDateString('es-AR'), timestamp: d.getTime() };
+      }
+      const d = new Date(raw);
+      if (!Number.isNaN(d.getTime())) return { text: d.toLocaleDateString('es-AR'), timestamp: d.getTime() };
+      return { text: raw, timestamp: NaN };
+    }
+
+    function dateIsToday(value) {
+      const parsed = parseSheetDate(value);
+      if (!Number.isFinite(parsed.timestamp)) return false;
+      const d = new Date(parsed.timestamp), now = new Date();
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    }
+
+    function findIndexes(headers) {
+      const names = headers.map(normalizeHeader);
+      const date = names.findIndex(x => x.includes('fecha') || x === 'date' || x === 'dia');
+      const buy = names.findIndex(x => x.includes('compra') || x.includes('buy'));
+      const sell = names.findIndex(x => x.includes('venta') || x.includes('sell'));
+      return { date: date >= 0 ? date : 0, buy: buy >= 0 ? buy : 1, sell: sell >= 0 ? sell : 2, found: date >= 0 && buy >= 0 && sell >= 0 };
+    }
+
+    function validRecordsFromRows(rows, headers = null) {
+      if (!rows.length) return [];
+      let indexes = findIndexes(headers || rows[0]);
+      let start = indexes.found ? 0 : 1;
+      if (!indexes.found) indexes = { date: 0, buy: 1, sell: 2 };
+      const out = [];
+      for (let i = start; i < rows.length; i++) {
+        const row = rows[i] || [];
+        const dateCell = row[indexes.date];
+        const buy = parseMontoAR(row[indexes.buy]);
+        const sell = parseMontoAR(row[indexes.sell]);
+        const date = parseSheetDate(dateCell);
+        if (date.text && Number.isFinite(buy) && Number.isFinite(sell)) {
+          out.push({ date: date.text, timestamp: date.timestamp, buy, sell });
+        }
+      }
+      return out;
+    }
+
+    function parseGvizResponse(raw) {
+      const match = raw.match(/google\.visualization\.Query\.setResponse\(([\s\S]*?)\);?\s*$/);
+      if (!match) throw new Error('La respuesta de Google no es JSON de Sheets. Verificá que la planilla esté compartida como Lector.');
+      const payload = JSON.parse(match[1]);
+      if (payload.status !== 'ok' || !payload.table) {
+        const detail = payload.errors?.map(e => e.detailed_message || e.message).join('; ');
+        throw new Error(detail || 'Google Sheets no devolvió una tabla válida.');
+      }
+      const headers = payload.table.cols.map(col => col.label || col.id || '');
+      const rows = payload.table.rows.map(item => (item.c || []).map(cell => {
+        if (!cell) return '';
+        // Preferimos el valor formateado para fechas, y el valor numérico original para precios.
+        if (typeof cell.v === 'string' && /^Date\(/.test(cell.v)) return cell.f || cell.v;
+        return cell.v !== null && cell.v !== undefined ? cell.v : (cell.f || '');
+      }));
+      let indexes = findIndexes(headers);
+      if (indexes.found) return validRecordsFromRows(rows, headers);
+      // Si Sheets no devuelve títulos, busca un encabezado dentro de las primeras filas.
+      for (let i = 0; i < Math.min(rows.length, 8); i++) {
+        const candidate = findIndexes(rows[i]);
+        if (candidate.found) return validRecordsFromRows(rows.slice(i + 1), rows[i]);
+      }
+      return validRecordsFromRows(rows, null);
+    }
+
+    async function fetchText(url, timeoutMs = 12000) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(url, { cache: 'no-store', signal: controller.signal, redirect: 'follow' });
+        const text = await response.text();
+        if (!response.ok) throw new Error(`respuesta HTTP ${response.status}`);
+        if (!text.trim()) throw new Error('Google Sheets devolvió una respuesta vacía.');
+        if (/^\s*(<!doctype html|<html|<head|<body)/i.test(text)) {
+          throw new Error('Google devolvió una página de acceso en vez de los datos. Compartí la planilla como “Cualquier persona con el enlace: Lector”.');
+        }
+        return text;
+      } finally { clearTimeout(timeout); }
+    }
+
+    async function fetchSheetRecords() {
+      const errors = [];
+      // Primero usamos el formato JSON de Google Visualization, que conserva
+      // los tipos de dato y evita depender del formato visual del CSV.
+      try {
+        const raw = await fetchText(GVIZ_URL);
+        const records = parseGvizResponse(raw);
+        if (records.length) return records;
+        errors.push('Google respondió, pero no hay filas con Fecha, Compra y Venta válidas.');
+      } catch (error) { errors.push(error.message || 'No se pudo leer el formato JSON.'); }
+
+      // Segundo intento: CSV como alternativa compatible.
+      for (const url of CSV_URLS) {
+        try {
+          const raw = await fetchText(url);
+          const records = validRecordsFromRows(parseCSV(raw));
+          if (records.length) return records;
+          errors.push('El CSV se recibió, pero sus columnas no tienen Fecha, Compra y Venta numéricas.');
+        } catch (error) { errors.push(error.message || 'No se pudo leer el CSV.'); }
+      }
+      throw new Error(errors.join(' | '));
+    }
+
+    function setStatus(kind, text, detail = '') {
+      const badge = document.querySelector('.badge');
+      const label = document.getElementById('statusText');
+      label.textContent = text;
+      badge.title = detail || text;
+      const colors = {
+        open: ['#22c55e', 'rgba(34,197,94,.58)'],
+        closed: ['#eab308', 'rgba(234,179,8,.58)'],
+        error: ['#ef4444', 'rgba(239,68,68,.58)']
+      };
+      const pair = colors[kind] || colors.error;
+      document.documentElement.style.setProperty('--dot-color', pair[0]);
+      document.documentElement.style.setProperty('--dot-glow', pair[1]);
+    }
+
+    function updateTickerBanner(compra, venta, brecha, fecha) {
+      document.querySelectorAll('[data-ticker-buy]').forEach(el => el.textContent = `$ ${formatNumber(compra)}`);
+      document.querySelectorAll('[data-ticker-sell]').forEach(el => el.textContent = `$ ${formatNumber(venta)}`);
+      document.querySelectorAll('[data-ticker-spread]').forEach(el => el.textContent = `$ ${formatNumber(brecha)}`);
+      document.querySelectorAll('[data-ticker-date-buy], [data-ticker-date-sell]').forEach(el => el.textContent = fecha);
+      document.querySelectorAll('[data-ticker-date-spread]').forEach(el => el.textContent = 'VENTA − COMPRA');
+    }
+
+    function updateVariation(elementId, diff) {
+      const el = document.getElementById(elementId);
+      if (diff > 0) {
+        el.className = 'val-positive';
+        el.textContent = `+ $ ${formatNumber(diff)}`;
+      } else if (diff < 0) {
+        el.className = 'val-negative';
+        el.textContent = `− $ ${formatNumber(Math.abs(diff))}`;
+      } else {
+        el.className = 'val-neutral';
+        el.textContent = `$ ${formatNumber(0)}`;
+      }
+    }
+
+    async function loadDataFromSheets() {
+      if (isLoadingData) return;
+      isLoadingData = true;
+      try {
+        const records = await fetchSheetRecords();
+        if (!records.length) throw new Error('No se encontraron registros válidos en la planilla.');
+
+        // Si las fechas se reconocen, se ordenan cronológicamente para que el último
+        // registro represente el dato más reciente, aunque la planilla esté invertida.
+        if (records.every(r => Number.isFinite(r.timestamp))) records.sort((a, b) => a.timestamp - b.timestamp);
+        const latestIndex = records.length - 1;
+        const previousIndex = Math.max(0, latestIndex - 1);
+        const latest = records[latestIndex];
+        const previous = records[previousIndex];
+        const spread = latest.sell - latest.buy;
+
+        updateTickerBanner(latest.buy, latest.sell, spread, latest.date);
+        updateVariation('varCompra', latest.buy - previous.buy);
+        updateVariation('varVenta', latest.sell - previous.sell);
+
+        lastSuccessfulDataAt = new Date();
+        const now = new Date();
+        const weekday = now.getDay() >= 1 && now.getDay() <= 5;
+        const marketHours = weekday && now.getHours() >= 11 && now.getHours() < 17;
+        if (marketHours && dateIsToday(latest.date)) {
+          setStatus('open', 'Mercado abierto', `Último dato de la planilla: ${latest.date}. Actualizado: ${lastSuccessfulDataAt.toLocaleTimeString('es-AR')}`);
+        } else if (marketHours && !dateIsToday(latest.date)) {
+          setStatus('error', 'Sin dato de hoy', `La planilla respondió, pero el último registro es ${latest.date}.`);
+        } else {
+          setStatus('closed', 'Mercado cerrado', `Último dato recibido: ${latest.date}.`);
+        }
+
+        if (typeof Chart !== 'undefined') {
+          renderChart(records.slice(-12).map(r => r.date), records.slice(-12).map(r => r.buy), records.slice(-12).map(r => r.sell));
+        }
+      } catch (error) {
+        console.error('Error al cargar datos de Google Sheets:', error);
+        setStatus('error', 'Sin datos de Excel', error.message || 'No se pudo conectar con Google Sheets.');
+      } finally {
+        isLoadingData = false;
+      }
+    }
+
+    function renderChart(labels, dataCompra, dataVenta) {
+      const canvas = document.getElementById('historyChart');
+      const ctx = canvas.getContext('2d');
+      const isLight = document.body.getAttribute('data-theme') === 'light';
+      const low = Math.min(...dataCompra, ...dataVenta);
+      const high = Math.max(...dataCompra, ...dataVenta);
+      const padding = Math.max((high - low) * .12, 2);
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Dólar Compra', data: dataCompra, borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,.12)', fill: true, tension: .3, pointRadius: 3, pointBackgroundColor: '#16a34a' },
+            { label: 'Dólar Venta', data: dataVenta, borderColor: '#dc2626', backgroundColor: 'rgba(220,38,38,.10)', fill: true, tension: .3, pointRadius: 3, pointBackgroundColor: '#dc2626' }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: true, labels: { color: isLight ? '#64748b' : '#8b9bb4', font: { size: 11, weight: 'bold' }, boxWidth: 12 } } },
+          scales: {
+            x: { ticks: { color: isLight ? '#64748b' : '#8b9bb4', font: { size: 9 }, maxRotation: 45, minRotation: 45 }, grid: { display: false } },
+            y: { min: Math.floor(low - padding), max: Math.ceil(high + padding), ticks: { color: isLight ? '#64748b' : '#8b9bb4', font: { size: 10 }, callback: value => '$ ' + value }, grid: { color: isLight ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.05)' } }
+          }
+        }
+      });
+    }
+
+    function updateChartColors(isLight) {
+      if (!chart) return;
+      const textColor = isLight ? '#64748b' : '#8b9bb4';
+      chart.options.plugins.legend.labels.color = textColor;
+      chart.options.scales.x.ticks.color = textColor;
+      chart.options.scales.y.ticks.color = textColor;
+      chart.options.scales.y.grid.color = isLight ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.05)';
+      chart.update();
+    }
+
+    // Arranque en tema oscuro y carga automática cada 60 segundos.
+    applyTheme('dark');
+    setStatus('error', 'Cargando...', 'Conectando con Google Sheets.');
+    loadDataFromSheets();
+    setInterval(loadDataFromSheets, 60000);
+  </script>
+</body>
+</html>
