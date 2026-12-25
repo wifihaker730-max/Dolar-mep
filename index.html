@@ -104,6 +104,21 @@
     .side-menu-close { border:0; background:var(--subcard-bg); color:var(--text-main); border-radius:9px; padding:7px 11px; font-size:1.2rem; cursor:pointer; }
     .side-menu .card { margin:0; }
     .side-menu-hint { color:var(--text-muted); font-size:.75rem; line-height:1.45; margin-top:13px; }
+    .menu-option {
+      width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:15px 14px; border:1px solid var(--card-border); border-radius:12px;
+      background:var(--subcard-bg); color:var(--text-main); font-size:.95rem;
+      font-weight:700; text-align:left; cursor:pointer;
+    }
+    .menu-option span:last-child { color:var(--text-muted); font-size:1.2rem; }
+    .variation-page { width:100%; max-width:480px; display:flex; flex-direction:column; gap:16px; }
+    .variation-page[hidden], .container.page-hidden { display:none !important; }
+    .variation-page-header { display:flex; align-items:center; gap:12px; }
+    .back-button {
+      border:1px solid var(--card-border); background:var(--card-bg); color:var(--text-main);
+      border-radius:10px; padding:10px 13px; font-weight:700; cursor:pointer;
+    }
+    .variation-page-title { font-size:1.15rem; font-weight:800; }
     body.menu-open { overflow: hidden; }
     @media (max-width: 380px) {
       .header-left { gap: 7px; }
@@ -435,20 +450,10 @@
       <div class="side-menu-title">Menú del panel</div>
       <button class="side-menu-close" id="closeMenuButton" type="button" aria-label="Cerrar menú">×</button>
     </div>
-    <section class="card" aria-label="Variación del día">
-      <span class="card-label">VARIACIÓN DEL DÍA (VS. DÍA ANTERIOR)</span>
-      <div class="variation-grid">
-        <div class="subcard">
-          <span class="card-label">VAR. COMPRA</span>
-          <span id="varCompra" class="val-neutral">$ --</span>
-        </div>
-        <div class="subcard">
-          <span class="card-label">VAR. VENTA</span>
-          <span id="varVenta" class="val-neutral">$ --</span>
-        </div>
-      </div>
-    </section>
-    <p class="side-menu-hint">Las variaciones comparan el último registro válido de la planilla con el registro anterior.</p>
+    <button class="menu-option" id="openVariationButton" type="button">
+      <span>📊 Variación del día</span><span aria-hidden="true">›</span>
+    </button>
+    <p class="side-menu-hint">Entrá en esta opción para consultar los cambios de compra y venta respecto del día anterior.</p>
   </aside>
 
   <div class="container">
@@ -542,6 +547,28 @@
 
   </div>
 
+  <!-- Pantalla independiente de Variación del día; se abre desde el menú. -->
+  <main class="variation-page" id="variationPage" hidden>
+    <div class="variation-page-header">
+      <button class="back-button" id="backToPanelButton" type="button">← Volver</button>
+      <div class="variation-page-title">Variación del día</div>
+    </div>
+    <section class="card" aria-label="Variación del día">
+      <span class="card-label">VARIACIÓN DEL DÍA (VS. DÍA ANTERIOR)</span>
+      <div class="variation-grid">
+        <div class="subcard">
+          <span class="card-label">VAR. COMPRA</span>
+          <span id="varCompra" class="val-neutral">$ --</span>
+        </div>
+        <div class="subcard">
+          <span class="card-label">VAR. VENTA</span>
+          <span id="varVenta" class="val-neutral">$ --</span>
+        </div>
+      </div>
+    </section>
+    <p class="side-menu-hint">Las variaciones comparan el último registro válido de la planilla con el registro anterior.</p>
+  </main>
+
   <script>
     // ================================================================
     // PANEL DÓLAR MEP - GOOGLE SHEETS + CINTA + HISTÓRICO
@@ -592,7 +619,25 @@
     document.getElementById('menuButton').addEventListener('click', () => setMenuOpen(true));
     document.getElementById('closeMenuButton').addEventListener('click', () => setMenuOpen(false));
     document.getElementById('sidebarBackdrop').addEventListener('click', () => setMenuOpen(false));
-    document.addEventListener('keydown', event => { if (event.key === 'Escape') setMenuOpen(false); });
+    function showVariationPage() {
+      setMenuOpen(false);
+      document.querySelector('.container').classList.add('page-hidden');
+      document.getElementById('variationPage').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function showMainPage() {
+      document.getElementById('variationPage').hidden = true;
+      document.querySelector('.container').classList.remove('page-hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    document.getElementById('openVariationButton').addEventListener('click', showVariationPage);
+    document.getElementById('backToPanelButton').addEventListener('click', showMainPage);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        if (!document.getElementById('variationPage').hidden) showMainPage();
+      }
+    });
 
     function formatNumber(num) {
       return Number(num).toLocaleString('es-AR', {
@@ -880,7 +925,29 @@
         },
         options: {
           responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: true, labels: { color: isLight ? '#64748b' : '#8b9bb4', font: { size: 11, weight: 'bold' }, boxWidth: 12 } } },
+          interaction: { mode: 'nearest', intersect: true },
+          plugins: {
+            legend: { display: true, labels: { color: isLight ? '#64748b' : '#8b9bb4', font: { size: 11, weight: 'bold' }, boxWidth: 12 } },
+            tooltip: {
+              enabled: true,
+              displayColors: true,
+              callbacks: {
+                title: items => items.length ? `Fecha: ${items[0].label}` : '',
+                label: item => `${item.dataset.label}: $ ${formatNumber(item.parsed.y)}`
+              }
+            }
+          },
+          onClick: (event, elements, chartInstance) => {
+            if (!elements.length) return;
+            const point = elements[0];
+            const dataset = chartInstance.data.datasets[point.datasetIndex];
+            const date = chartInstance.data.labels[point.index];
+            const value = dataset.data[point.index];
+            // El tooltip nativo también queda disponible al tocar cada punto en móvil.
+            chartInstance.setActiveElements([{ datasetIndex: point.datasetIndex, index: point.index }]);
+            chartInstance.tooltip.setActiveElements([{ datasetIndex: point.datasetIndex, index: point.index }], { x: point.element.x, y: point.element.y });
+            chartInstance.update();
+          },
           scales: {
             x: { ticks: { color: isLight ? '#64748b' : '#8b9bb4', font: { size: 9 }, maxRotation: 45, minRotation: 45 }, grid: { display: false } },
             y: { min: Math.floor(low - padding), max: Math.ceil(high + padding), ticks: { color: isLight ? '#64748b' : '#8b9bb4', font: { size: 10 }, callback: value => '$ ' + value }, grid: { color: isLight ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.05)' } }
